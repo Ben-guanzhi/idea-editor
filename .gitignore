@@ -1,0 +1,7 @@
+.task
+.wails
+bin
+frontend/dist
+frontend/node_modules
+*.exe
+*.go.bak

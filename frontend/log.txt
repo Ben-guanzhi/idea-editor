@@ -1,0 +1,20 @@
+
+> react-ts-latest@0.0.0 dev
+> vite
+
+
+  [32m[1mVITE[22m v8.3.8[39m  [2mready in [0m[1m491[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3000[22m/[39m
+[2m21:09:10[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Transform failed with 1 error:
+
+[31m[PARSE_ERROR] [0mUnterminated regular expression
+     [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m src/App.tsx:205:12 [38;5;246m][0m
+     [38;5;246m│[0m
+ [38;5;246m205 │[0m [38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m [0m[38;5;249m<[0m/div>
+ [38;5;240m    │[0m            ───┬──  
+ [38;5;240m    │[0m               ╰──── 
+[38;5;246m─────╯[0m
+
+  Plugin: [35mvite:oxc[39m
+  File: [36mD:/tools/db/idea-editor/frontend/src/App.tsx[39m
