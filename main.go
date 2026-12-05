@@ -6,6 +6,11 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"github.com/example/idea-editor/internal/adapters/localfs"
+	"github.com/example/idea-editor/internal/adapters/wailevents"
+	"github.com/example/idea-editor/internal/app/projectindex"
+	"github.com/example/idea-editor/internal/app/saveflow"
 )
 
 // Wails uses Go's `embed` package to embed the frontend files into the binary.
@@ -21,6 +26,11 @@ var assets embed.FS
 // logs any error that might occur.
 func main() {
 
+	// Assemble the app services: adapters implement the ports and only the
+	// cmd layer knows the concrete types.
+	index := projectindex.New(localfs.Walker{}, localfs.ChangeSource{}, wailevents.Emitter{})
+	save := saveflow.New(localfs.Files{}, historyStore, index)
+
 	// Create a new Wails application by providing the necessary options.
 	// Variables 'Name' and 'Description' are for application metadata.
 	// 'Assets' configures the asset server with the 'FS' variable pointing to the frontend files.
@@ -30,7 +40,7 @@ func main() {
 		Name:        "idea-editor",
 		Description: "A demo of using raw HTML & CSS",
 		Services: []application.Service{
-			application.NewService(NewIDEService()),
+			application.NewService(NewIDEService(index, save)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

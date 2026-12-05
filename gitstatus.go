@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"strings"
+
+	"github.com/example/idea-editor/internal/domain/gitstatus"
 )
 
 // GitFileChange is one parsed `git status --porcelain=v1` entry.
@@ -30,48 +32,32 @@ func (s *IDEService) GitStatusDetailed(repo string) (GitStatusResult, error) {
 	if err != nil {
 		return GitStatusResult{}, fmt.Errorf("%s: %w", strings.TrimSpace(errb), err)
 	}
-
-	result := GitStatusResult{Branch: gitBranchName(repo)}
-	// -z separates entries with NUL and appends the original path after a
-	// rename or copy entry, which keeps spaces and unicode unquoted.
-	fields := strings.Split(out, "\x00")
-	for i := 0; i < len(fields); i++ {
-		entry := fields[i]
-		if len(entry) < 4 {
-			continue
-		}
-		index := entry[0]
-		worktree := entry[1]
-		path := entry[3:]
-		orig := ""
-		if index == 'R' || index == 'C' {
-			if i+1 < len(fields) {
-				orig = fields[i+1]
-				i++
-			}
-		}
-		change := GitFileChange{
-			Path:           path,
-			OrigPath:       orig,
-			IndexStatus:    string(index),
-			WorktreeStatus: string(worktree),
-			Staged:         index != ' ' && index != '?',
-			Untracked:      index == '?' && worktree == '?',
-			Conflicted:     isConflictStatus(index, worktree),
-		}
-		result.Changes = append(result.Changes, change)
-	}
-	result.Clean = len(result.Changes) == 0
-	return result, nil
+	changes := parsePorcelain(out)
+	return GitStatusResult{
+		Branch:  gitBranchName(repo),
+		Changes: changes,
+		Clean:   len(changes) == 0,
+	}, nil
 }
 
-func isConflictStatus(index, worktree byte) bool {
-	pair := string([]byte{index, worktree})
-	switch pair {
-	case "DD", "AA", "UU", "AU", "UA", "DU", "UD":
-		return true
+// parsePorcelain maps porcelain output to the frontend-facing DTO. The rules
+// live in internal/domain/gitstatus (pure text-to-structure); this wrapper
+// keeps the DTO and its json contract in the transport package.
+func parsePorcelain(out string) []GitFileChange {
+	changes := gitstatus.Parse(out)
+	result := make([]GitFileChange, 0, len(changes))
+	for _, c := range changes {
+		result = append(result, GitFileChange{
+			Path:           c.Path,
+			OrigPath:       c.OrigPath,
+			IndexStatus:    c.IndexStatus,
+			WorktreeStatus: c.WorktreeStatus,
+			Staged:         c.Staged,
+			Untracked:      c.Untracked,
+			Conflicted:     c.Conflicted,
+		})
 	}
-	return false
+	return result
 }
 
 func gitBranchName(repo string) string {

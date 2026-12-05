@@ -12,16 +12,26 @@ import (
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/example/idea-editor/internal/app/projectindex"
+	"github.com/example/idea-editor/internal/app/saveflow"
 )
 
 // IDEService exposes IDE operations to the frontend.
 type IDEService struct {
 	// lspClient holds a connected LSP client, if any.
 	lspClient *LSPClient
+	// index owns the open project's file index and watcher (see
+	// internal/app/projectindex); the transport methods delegate to it.
+	index *projectindex.Service
+	// save orchestrates the guarded save chain (see internal/app/saveflow).
+	save *saveflow.Service
 }
 
-// NewIDEService creates a new service.
-func NewIDEService() *IDEService { return &IDEService{} }
+// NewIDEService creates a new service around the assembled app services.
+func NewIDEService(index *projectindex.Service, save *saveflow.Service) *IDEService {
+	return &IDEService{lspClient: nil, index: index, save: save}
+}
 
 // DebugSession manages a Java debug session state.
 type DebugSession struct {
@@ -33,17 +43,17 @@ type DebugSession struct {
 
 // Package-level debug state.
 var (
-	debugMu      sync.Mutex
-	debugRunning bool
+	debugMu       sync.Mutex
+	debugRunning  bool
 	debugSessions map[string]*DebugSession
 )
 
 // ---- File system ----
 
 type FileNode struct {
-	Name    string `json:"name"`
-	Path    string `json:"path"`
-	IsDir   bool   `json:"isDir"`
+	Name     string     `json:"name"`
+	Path     string     `json:"path"`
+	IsDir    bool       `json:"isDir"`
 	Children []FileNode `json:"children,omitempty"`
 }
 
@@ -142,18 +152,9 @@ func humanSize(n int64) string {
 }
 
 func (s *IDEService) WriteFile(path string, content string) error {
-	// Keep the replaced content in local history before it is lost. Failures are
-	// ignored on purpose: history must never block a save.
-	_ = snapshotBeforeWrite(path)
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
-		return err
-	}
-	touchFileIndex(path)
-	return nil
+	// The save service snapshots the replaced content into local history
+	// before overwriting (best effort) and touches the file index after.
+	return s.save.Write(path, content)
 }
 
 func (s *IDEService) CreateFile(path string) error {
@@ -168,7 +169,7 @@ func (s *IDEService) CreateFile(path string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	touchFileIndex(path)
+	s.index.Touch(path)
 	return nil
 }
 
@@ -180,7 +181,7 @@ func (s *IDEService) DeletePath(path string) error {
 	if err := os.RemoveAll(path); err != nil {
 		return err
 	}
-	invalidateFileIndex()
+	s.index.Invalidate()
 	return nil
 }
 
@@ -188,7 +189,7 @@ func (s *IDEService) RenamePath(oldPath, newPath string) error {
 	if err := os.Rename(oldPath, newPath); err != nil {
 		return err
 	}
-	invalidateFileIndex()
+	s.index.Invalidate()
 	return nil
 }
 
@@ -458,7 +459,7 @@ func (s *IDEService) GenerateSpringBootProject(dest, name, group, artifact, java
 		artifact = name
 	}
 	if javaVer == "" {
-	 javaVer = "17"
+		javaVer = "17"
 	}
 	if springVer == "" {
 		springVer = "3.3.5"

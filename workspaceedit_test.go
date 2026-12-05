@@ -307,7 +307,7 @@ func TestSaveFileRefusesToOverwriteExternalChange(t *testing.T) {
 	if err := os.WriteFile(path, []byte("class Demo {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	service := NewIDEService()
+	service := newServiceWithRealAdapters()
 
 	wrote, err := service.SaveFile(path, "class Demo { int x; }\n", "class Demo {}\n")
 	if err != nil {

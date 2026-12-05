@@ -1,7 +1,5 @@
 package main
 
-import "os"
-
 // SaveFile writes a buffer only while the file on disk still holds the content
 // the buffer was loaded from.
 //
@@ -11,21 +9,8 @@ import "os"
 // someone's work. The caller asks the user and forces the write with WriteFile,
 // which still snapshots the replaced content into local history.
 func (s *IDEService) SaveFile(path, content, expected string) (bool, error) {
-	current, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return false, err
-		}
-		// The file is gone: only an empty buffer can claim to be its content.
-		if expected != "" {
-			return false, nil
-		}
-	}
-	if err == nil && string(current) != expected {
-		return false, nil
-	}
-	if err := s.WriteFile(path, content); err != nil {
-		return false, err
-	}
-	return true, nil
+	// The decision rule and the history quota live in internal/domain/save;
+	// the orchestration in internal/app/saveflow; this method is the
+	// transport binding the frontend calls.
+	return s.save.Save(path, content, expected)
 }

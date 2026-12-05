@@ -1,0 +1,61 @@
+idea-editor
+Copyright 2026 idea-editor contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes third-party software. The components below are
+distributed under their own licenses; the full texts live in the respective
+module or package as fetched by the build (Go module cache / npm registry).
+
+================================================================================
+Go dependencies (build-time and linked)
+================================================================================
+
+github.com/wailsapp/wails/v3
+    License: MIT
+    Wails v3 desktop/webview application framework.
+    https://github.com/wailsapp/wails
+
+github.com/fsnotify/fsnotify
+    License: BSD-3-Clause
+    Cross-platform filesystem notifications.
+    https://github.com/fsnotify/fsnotify
+
+Transitive Go modules (indirect) are listed in go.sum. Notable ones:
+    github.com/coder/websocket        (ISC)
+    github.com/ebitengine/purego      (Apache-2.0)
+    github.com/go-ole/go-ole          (MIT)
+    github.com/godbus/dbus/v5         (BSD-2-Clause)
+    golang.org/x/sys                  (BSD-3-Clause)
+    golang.org/x/term                 (BSD-3-Clause)
+
+================================================================================
+Frontend dependencies (bundled into frontend/dist)
+================================================================================
+
+react, react-dom                      MIT
+@uiw/react-codemirror                 MIT
+@codemirror/lang-java                 MIT
+@codemirror/theme-one-dark            MIT
+@wailsio/runtime                      MIT
+vite, typescript, @vitejs/plugin-react  MIT (build tooling)
+
+The Inter font is included under the SIL Open Font License 1.1; the license
+text ships beside it in frontend/Inter Font License.txt.
+
+================================================================================
+Runtime dependencies (NOT bundled, obtained by the user or downloaded at
+first use; see docs/current/PROPOSALS-2026-12-05/
+NOTE-idea-editor-external-runtime-deps.md)
+================================================================================
+
+Eclipse JDT Language Server (jdtls)
+    License: Eclipse Public License 2.0 (EPL-2.0)
+    Downloaded from the Eclipse project on first use unless already installed.
+
+Eclipse Temurin / Adoptium Java runtime (JRE 25+)
+    License: GPLv2 with the Classpath Exception
+    Downloaded from Adoptium on first use unless a suitable Java is found.
+
+Git, Maven and Gradle are invoked as user-installed external tools and are not
+distributed with this product.

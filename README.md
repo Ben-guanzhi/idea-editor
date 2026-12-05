@@ -37,6 +37,41 @@ wails3 dev
 wails3 build
 ```
 
+## Build, test, boundary gate
+
+All commands run from the repository root (verified 2026-12-05; the
+`build/ios` package fails `go build ./...` on non-iOS hosts — a wails
+scaffold quirk, tracked in `docs/BASELINE-2026-12-05.md`; `wails build` is
+unaffected):
+
+```bash
+go build .                 # application package (PASS)
+go vet ./...               # PASS
+go test ./...              # unit + characterization + boundary gate (PASS)
+go test -run TestBoundary .  # boundary gate alone: dependency direction,
+                           # no cross-product imports, no local replace;
+                           # any violation exits non-zero
+GOWORK=off go build . && GOWORK=off go test ./...   # standalone mode (PASS)
+```
+
+`wails3 task check` runs the same suite through the Taskfile.
+
+Two prerequisites worth knowing:
+
+- **Build the frontend first.** `main.go` embeds `frontend/dist`
+  (`//go:embed all:frontend/dist`), so `cd frontend && npm ci && npm run build`
+  must run before a plain `go build` on a fresh clone.
+- **Pin the toolchain for vulnerability scans.** `GOWORK=off` builds resolve
+  `go 1.26.0` from `go.mod` and fall back to the base toolchain, which on this
+  machine is go1.27.1 — that release carries 11 already-fixed standard-library
+  advisories. `GOTOOLCHAIN=go1.27.4 govulncheck ./...` reports no
+  vulnerabilities, while the default toolchain reports exit 3. (Workspace mode
+  picks 1.27.4 up from `go.work`.)
+
+Dependency direction: `main.go` (transport/cmd) → `internal/app` →
+`internal/domain`; adapters in `internal/adapters` implement the app ports and
+are wired in `main.go` only. The gate is enforced by `go test`, not by memory.
+
 ## Notes
 
 - The LSP client runs a real session: it starts automatically when a project opens, performs the initialize/initialized handshake and reports `initializing → ready` (or `error`) in the status bar. Server-initiated requests (`workspace/configuration`, capability registration, progress creation) are answered, every request has a timeout plus `$/cancelRequest`, and `$/progress` / `language/status` messages show up in the status bar while jdtls imports the build model. The server is not assumed to be installed: on start the app looks for a Java 25+ runtime (`JAVA_HOME`, then `PATH`, then its own downloads, then the usual install folders) and for a jdtls distribution, downloads whichever is missing from Adoptium / Eclipse into `<user config>/idea-editor/servers/`, gives each project root its own jdtls workspace directory and launches the server as `java -jar …/org.eclipse.equinox.launcher_*.jar -configuration <config copy> -data <workspace>`. Preparation runs in the background with progress in the status bar; when a download fails the status bar shows an actionable hint and a **Download JDK + jdtls** button rather than staying silent, and a failed start reports the tail of the server's stderr.

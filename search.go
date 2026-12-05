@@ -17,9 +17,9 @@ type SearchMatch struct {
 }
 
 type SearchResult struct {
-	Matches []SearchMatch `json:"matches"`
-	Total   int           `json:"total"`
-	Truncated bool        `json:"truncated"`
+	Matches   []SearchMatch `json:"matches"`
+	Total     int           `json:"total"`
+	Truncated bool          `json:"truncated"`
 }
 
 func (s *IDEService) SearchText(root, query string, caseSensitive, useRegex bool, fileGlob string, maxResults int) (SearchResult, error) {

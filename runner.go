@@ -9,16 +9,16 @@ import (
 )
 
 type RunProcess struct {
-	ID      string `json:"id"`
-	Cmd     string `json:"cmd"`
-	Dir     string `json:"dir"`
-	Status  string `json:"status"`
+	ID     string `json:"id"`
+	Cmd    string `json:"cmd"`
+	Dir    string `json:"dir"`
+	Status string `json:"status"`
 }
 
 var (
-	runMu       sync.Mutex
-	runProcs    = map[string]*exec.Cmd{}
-	runSeq      int
+	runMu    sync.Mutex
+	runProcs = map[string]*exec.Cmd{}
+	runSeq   int
 )
 
 func (s *IDEService) StartRun(dir, command string, args []string) (string, error) {

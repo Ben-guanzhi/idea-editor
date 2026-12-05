@@ -34,6 +34,11 @@ tasks:
     cmds:
       - task: "{{.GOOS}}:run"
 
+  check:
+    summary: Runs the full Go test suite, including the boundary gate (non-zero exit on any violation)
+    cmds:
+      - go test ./...
+
   dev:
     summary: Runs the application in development mode
     cmds:

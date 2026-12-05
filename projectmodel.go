@@ -28,12 +28,12 @@ type MavenProject struct {
 }
 
 type pomXML struct {
-	XMLName      xml.Name `xml:"project"`
-	GroupID      string   `xml:"groupId"`
-	ArtifactID   string   `xml:"artifactId"`
-	Version      string   `xml:"version"`
-	Packaging    string   `xml:"packaging"`
-	Parent       struct {
+	XMLName    xml.Name `xml:"project"`
+	GroupID    string   `xml:"groupId"`
+	ArtifactID string   `xml:"artifactId"`
+	Version    string   `xml:"version"`
+	Packaging  string   `xml:"packaging"`
+	Parent     struct {
 		GroupID    string `xml:"groupId"`
 		ArtifactID string `xml:"artifactId"`
 		Version    string `xml:"version"`

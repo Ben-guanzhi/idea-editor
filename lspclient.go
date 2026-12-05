@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/example/idea-editor/internal/domain/lspframe"
 )
 
 // CompletionItem represents a single completion entry from the language server,
@@ -308,10 +310,7 @@ func (c *LSPClient) writeMessage(msg interface{}) error {
 	if c.writer == nil {
 		return fmt.Errorf("LSP client not connected")
 	}
-	if _, err := fmt.Fprintf(c.writer, "Content-Length: %d\r\n\r\n", len(body)); err != nil {
-		return err
-	}
-	if _, err := c.writer.Write(body); err != nil {
+	if err := lspframe.WriteFrame(c.writer, body); err != nil {
 		return err
 	}
 	return c.writer.Flush()
@@ -485,35 +484,11 @@ func (c *LSPClient) reply(id json.RawMessage, result interface{}) error {
 	})
 }
 
-// readLSPBody reads one Content-Length framed body.
+// readLSPBody reads one Content-Length framed body. The framing rules live in
+// internal/domain/lspframe (pure transport, no client state); this wrapper
+// keeps the call sites and their tests unchanged.
 func readLSPBody(r *bufio.Reader) ([]byte, error) {
-	if r == nil {
-		return nil, io.EOF
-	}
-	length := -1
-	for {
-		line, err := r.ReadString('\n')
-		if err != nil {
-			return nil, err
-		}
-		line = strings.TrimRight(line, "\r\n")
-		if line == "" {
-			break
-		}
-		if strings.HasPrefix(line, "Content-Length:") {
-			if _, err := fmt.Sscanf(strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:")), "%d", &length); err != nil {
-				return nil, fmt.Errorf("bad Content-Length %q: %w", line, err)
-			}
-		}
-	}
-	if length < 0 {
-		return nil, fmt.Errorf("missing Content-Length header")
-	}
-	buf := make([]byte, length)
-	if _, err := io.ReadFull(r, buf); err != nil {
-		return nil, err
-	}
-	return buf, nil
+	return lspframe.ReadBody(r)
 }
 
 // fileURI converts a filesystem path to an LSP file URI.
