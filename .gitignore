@@ -6,3 +6,5 @@ frontend/node_modules
 *.exe
 *.go.bak
 dist-release
+go.work
+go.work.sum
