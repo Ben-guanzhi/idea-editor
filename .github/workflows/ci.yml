@@ -1,0 +1,78 @@
+# CI for idea-editor. Drafted in docs/current/PROPOSALS-2026-12-05/
+# DRAFT-CI-MINIMAL-idea-editor.md and resolved decision points applied:
+#   #2 gofmt debt cleared  -> strict check, no allowlist
+#   #3 build/ios quirk     -> `go build .` instead of `go build ./...`
+#   #4 desktop packaging   -> out of CI (needs wails3 CLI, decided against)
+#   #6 toolchain           -> pinned, and go.mod carries `toolchain go1.27.4`
+#
+# NOT YET EXECUTED: the repo has no remote. This file takes effect on the
+# first push. Verified locally instead: every command below passes with
+# exit 0 in both workspace and GOWORK=off modes on this machine.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+
+      - name: gofmt (no unformatted files allowed)
+        run: |
+          $dirty = gofmt -l .
+          if ($dirty) {
+            Write-Host "::error::gofmt needed for: $($dirty -join ', ')"
+            exit 1
+          }
+
+      - name: vet
+        run: go vet ./...
+
+      - name: build (application package; ./... hits the build/ios scaffold quirk)
+        run: go build .
+
+      - name: test (includes the boundary gate TestBoundary)
+        run: go test ./...
+
+      - name: test -race (needs cgo; windows runners ship MinGW-w64 gcc)
+        run: go test -race ./...
+
+      - name: coverage (threshold tracked, no regression gate yet)
+        run: go test -cover ./...
+
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: install
+        run: npm ci
+
+      - name: build (tsc + vite)
+        run: npm run build
+
+      - name: audit (prod dependencies; official registry - mirrors lack the audit endpoint)
+        run: npm audit --omit=dev --registry=https://registry.npmjs.org
