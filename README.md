@@ -47,12 +47,16 @@ unaffected):
 ```bash
 go build .                 # application package (PASS)
 go vet ./...               # PASS
-go test ./...              # unit + characterization + boundary gate (PASS)
-go test -run TestBoundary .  # boundary gate alone: dependency direction,
-                           # no cross-product imports, no local replace;
-                           # any violation exits non-zero
-GOWORK=off go build . && GOWORK=off go test ./...   # standalone mode (PASS)
+go test -count=1 ./...     # unit + characterization + boundary gate (PASS)
+go test -count=1 -run TestBoundary .  # boundary gate alone: dependency
+                           # direction, no cross-product imports, no local
+                           # replace; any violation exits non-zero
+GOWORK=off go build . && GOWORK=off go test -count=1 ./...   # standalone mode
 ```
+
+> `-count=1` is **not optional** for a gate: with a cached result `go test` can
+> exit 0 even for a failing run, which silently defeats the check (found by the
+> 2026-12-06 audit, defect D1).
 
 `wails3 task check` runs the same suite through the Taskfile.
 
