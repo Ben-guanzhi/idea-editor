@@ -203,6 +203,52 @@ gitstatus.go                parsePorcelain / isConflictStatus 改为委托；
 | 4 | Git 解析 | ✅ 完成（§6） |
 | 5 | runner / search / projectmodel | **暂不做**：三者无下游依赖，也无耦合压力；按「现有结构已满足边界就不搬迁」不迁移 |
 
+## 7. 第七阶段补记（2026-12-06）：工具链钉版、计数修正、发布闭环
+
+### 7.1 `toolchain go1.27.4`（B5 转绿）
+
+`go.mod` 增加 `toolchain go1.27.4`，**未改 `go 1.26.0` 指令**（语言版本要求不变）。
+
+| 检查 | 之前 | 之后 |
+|---|---|---|
+| GOWORK=off 解析的工具链 | go1.27.1（基础安装回落） | **go1.27.4** |
+| `govulncheck ./...`（无任何环境变量） | 11 个标准库漏洞，exit 3 | **No vulnerabilities found，exit 0** |
+| workspace 模式 | go1.27.4 | 不变 |
+
+### 7.2 go.work 计数 27→28 修正
+
+`go work edit -json` 与逐行枚举双重复核：`use` 列表实为 **28 条**（go.work 第 22–49 行）。
+**路线图的 28 正确**，原 BASELINE 手工点数的 27 有误。
+
+改动（workspace-orchestrator，本轮获授权修正事实性错误）：
+- `BASELINE-2026-12-05.md`：结论句 27→28、§一标题、A1 行、变更记录 v1.1（+7/-3 行）
+- `DECISIONS-2026-12-05.md`：D4 现状核对、F2 行、变更记录 v1.1（+5/-2 行）
+- 结论：T3.5 验收「28→27」**成立**，无需改为「27→26」
+
+> 过程教训：一次用 PowerShell `Get-Content -Raw | Set-Content` 改中文文件导致全文乱码 + BOM，
+> 已用 `git checkout --` 完整恢复后改用 `edit` 工具重做。**中文文档禁用 PowerShell 管道改写。**
+
+### 7.3 发布闭环
+
+| 项 | 结果 |
+|---|---|
+| `LICENSE` | Apache-2.0 全文（11558 字节，与 litereport 的 SHA256 逐字节相同，非手写） |
+| `NOTICE` | 第三方组件与许可清单（Go 依赖、前端依赖、运行时依赖 EPL-2.0 / GPLv2+CE） |
+| `CHANGELOG.md` | Keep a Changelog 格式，含 `[0.1.0] - 2026-12-06` 与已知限制（build/ios、race、无 CI） |
+| 提交 | `b2d0858`（48 文件，+3649/-581） |
+| tag | `v0.1.0`（annotated） |
+
+**tag 干净副本验证（`git worktree add --detach v0.1.0`，全部通过）**：
+`npm ci` + `npm run build` → GOWORK=off `go build .` / `go vet ./...` / `go test ./...` /
+`go test -run TestBoundary .` 全绿；LICENSE/NOTICE/CHANGELOG/internal/ 均在 tag 内容中。
+
+### 7.4 仍未完成
+
+- **CI 接入远程**：无远程仓库，草案在 `docs/current/PROPOSALS-2026-12-05/DRAFT-CI-MINIMAL-idea-editor.md`（决策点 2 已标记解决）
+- **安装器/签名/更新通道**：`CHECKLIST-idea-editor-release-decision-points.md` 的 7 组决策点仍待拍板
+- **D6 登记补录**（提案 4）：需改 `evolve-products.json` + P6 文档，本轮未授权
+- **go.work 移出 idea-editor**（提案 1）：待 P3/T3.5 一并处理
+
 - **边界门禁已实现**：`boundary_test.go`（根包），一条命令 `go test -run TestBoundary .`，
   覆盖 domain→app/adapters/wails/fsnotify/os/io/fs/os/exec 禁入、app→adapters/wails/fsnotify 禁入、
   adapter 互不导入、全模块零跨产品依赖（直连+传递）、go.mod 零 replace。

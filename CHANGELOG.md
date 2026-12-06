@@ -63,6 +63,7 @@ gaps against the reference projects are tracked in `PLAN.md`.
   the package compiles without a `main()` while `main_ios.go` is `//go:build
   ios`. This predates the work above, is a wails scaffold trait, and does not
   affect `wails3 build`. `go build .` is the supported whole-product check.
-- `go test -race` has not been run (needs cgo/gcc on this host).
+- `go test -race ./...` passes with no data races (gcc 13.2.0, CGO_ENABLED=1).
+  It had been recorded as unverified because the host was assumed to lack cgo.
 - No CI pipeline exists yet; a draft is in
   `docs/current/PROPOSALS-2026-12-05/DRAFT-CI-MINIMAL-idea-editor.md`.
