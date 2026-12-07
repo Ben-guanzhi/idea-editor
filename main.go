@@ -30,6 +30,12 @@ func main() {
 	// cmd layer knows the concrete types.
 	index := projectindex.New(localfs.Walker{}, localfs.ChangeSource{}, wailevents.Emitter{})
 	save := saveflow.New(localfs.Files{}, historyStore, index)
+	svc := NewIDEService(index, save)
+
+	// Optional MCP stdio server (Series 3): OFF by default, enabled with
+	// IDEA_MCP=1. Read-only tools only; see internal/mcpserver for the
+	// security boundary (sensitive-path blacklist, no TCP).
+	maybeStartMCPServer(svc)
 
 	// Create a new Wails application by providing the necessary options.
 	// Variables 'Name' and 'Description' are for application metadata.
@@ -40,7 +46,7 @@ func main() {
 		Name:        "idea-editor",
 		Description: "A demo of using raw HTML & CSS",
 		Services: []application.Service{
-			application.NewService(NewIDEService(index, save)),
+			application.NewService(svc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // ProtocolVersion is the MCP protocol version this spike negotiates.
@@ -52,9 +53,15 @@ type toolDefinition struct {
 }
 
 // Serve reads newline-delimited JSON-RPC requests from r and writes responses
-// to w until r hits EOF or an unrecoverable framing error. It returns the
-// error from the read side (nil on clean EOF).
+// to w until r hits EOF or an unrecoverable framing error. It serves fixture
+// data (no backend). It returns the error from the read side (nil on clean EOF).
 func Serve(r io.Reader, w io.Writer) error {
+	return ServeWith(r, w, nil)
+}
+
+// ServeWith behaves like Serve but answers tools/call from the given Backend
+// when one is provided. A nil backend keeps the spike's fixture behaviour.
+func ServeWith(r io.Reader, w io.Writer, backend Backend) error {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for sc.Scan() {
@@ -69,7 +76,7 @@ func Serve(r io.Reader, w io.Writer) error {
 		if req.ID == nil {
 			continue // notification: nothing to answer
 		}
-		result, rerr := dispatch(req.Method, req.Params)
+		result, rerr := dispatch(req.Method, req.Params, backend)
 		if rerr != nil {
 			if _, werr := fmt.Fprintf(w, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"error\":{\"code\":-32601,\"message\":%q}}\n", string(*req.ID), rerr.Error()); werr != nil {
 				return werr
@@ -90,7 +97,7 @@ func Serve(r io.Reader, w io.Writer) error {
 
 // dispatch routes one request to its handler. Unknown methods return an error
 // that the serve loop turns into a JSON-RPC method-not-found error.
-func dispatch(method string, params json.RawMessage) (json.RawMessage, error) {
+func dispatch(method string, params json.RawMessage, backend Backend) (json.RawMessage, error) {
 	switch method {
 	case "initialize":
 		return marshal(map[string]any{
@@ -107,7 +114,7 @@ func dispatch(method string, params json.RawMessage) (json.RawMessage, error) {
 			"tools": []toolDefinition{
 				{
 					Name:        "list_project_files",
-					Description: "List indexed project files (spike fixture)",
+					Description: "List indexed project files (read-only)",
 					InputSchema: map[string]any{
 						"type":       "object",
 						"properties": map[string]any{},
@@ -115,7 +122,7 @@ func dispatch(method string, params json.RawMessage) (json.RawMessage, error) {
 				},
 				{
 					Name:        "get_diagnostics",
-					Description: "Get current LSP diagnostics (spike fixture)",
+					Description: "Get current LSP diagnostics snapshot (read-only)",
 					InputSchema: map[string]any{
 						"type":       "object",
 						"properties": map[string]any{},
@@ -124,15 +131,16 @@ func dispatch(method string, params json.RawMessage) (json.RawMessage, error) {
 			},
 		})
 	case "tools/call":
-		return callTool(params)
+		return callTool(params, backend)
 	default:
 		return nil, fmt.Errorf("method not found: %s", method)
 	}
 }
 
-// callTool executes a tools/call request with FIXED fixture data. Real index
-// and diagnostics wiring is deliberately out of spike scope.
-func callTool(params json.RawMessage) (json.RawMessage, error) {
+// callTool executes a tools/call request. With a backend it serves real
+// (read-only) project data with the sensitive-path blacklist applied to every
+// payload; without one it answers with the spike's FIXED fixture data.
+func callTool(params json.RawMessage, backend Backend) (json.RawMessage, error) {
 	var req struct {
 		Name string `json:"name"`
 	}
@@ -142,9 +150,36 @@ func callTool(params json.RawMessage) (json.RawMessage, error) {
 	var text string
 	switch req.Name {
 	case "list_project_files":
-		text = "main.go\nideservice.go\ngo.mod"
+		if backend != nil {
+			files, err := backend.ListProjectFiles()
+			if err != nil {
+				return marshal(map[string]any{
+					"content": []map[string]string{{"type": "text", "text": "error: " + err.Error()}},
+					"isError": true,
+				})
+			}
+			text = strings.Join(FilterPaths(files), "\n")
+		} else {
+			text = "main.go\nideservice.go\ngo.mod"
+		}
 	case "get_diagnostics":
-		text = "[]"
+		if backend != nil {
+			diags := backend.Diagnostics()
+			// Structured redaction first: credential-class URIs are replaced
+			// per-diagnostic so one sensitive file cannot wipe the whole batch.
+			for i := range diags {
+				if isSensitivePath(diags[i].URI) {
+					diags[i].URI = "[redacted sensitive path]"
+				}
+			}
+			encoded, err := json.Marshal(diags)
+			if err != nil {
+				return nil, fmt.Errorf("encode diagnostics: %v", err)
+			}
+			text = RedactText(string(encoded))
+		} else {
+			text = "[]"
+		}
 	default:
 		return nil, fmt.Errorf("unknown tool: %s", req.Name)
 	}
