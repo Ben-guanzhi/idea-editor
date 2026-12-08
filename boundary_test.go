@@ -79,12 +79,17 @@ func scopeOf(importPath string) string {
 	}
 }
 
-// goListJSON streams `go list -json ./...` (this module's packages only).
+// goListJSON streams `go list -test -json ./...` (this module's packages
+// only). The -test flag is load-bearing: without it external test packages
+// (package foo_test) are invisible, so their imports escape the gate — the
+// blind spot found by the 2026-12-08 independent audit (probe v2). Entries
+// for test binaries ("path [path.test]") are synthetic duplicates of the
+// real package and are skipped to avoid double-reporting.
 func goListJSON(t *testing.T) []map[string]any {
 	t.Helper()
-	out, err := exec.Command("go", "list", "-json", "./...").Output()
+	out, err := exec.Command("go", "list", "-test", "-json", "./...").Output()
 	if err != nil {
-		t.Fatalf("go list -json ./...: %v", err)
+		t.Fatalf("go list -test -json ./...: %v", err)
 	}
 	dec := json.NewDecoder(strings.NewReader(string(out)))
 	var pkgs []map[string]any
@@ -92,6 +97,12 @@ func goListJSON(t *testing.T) []map[string]any {
 		var pkg map[string]any
 		if err := dec.Decode(&pkg); err != nil {
 			t.Fatalf("decode go list output: %v", err)
+		}
+		if path, _ := pkg["ImportPath"].(string); strings.HasSuffix(path, ".test") {
+			continue // synthetic test-binary package ("path.test"); its imports
+			// duplicate the real package and would false-positive (test binaries
+			// legitimately import os etc.). Real external test packages keep
+			// their "_test" ImportPath and are checked.
 		}
 		pkgs = append(pkgs, pkg)
 	}
@@ -122,8 +133,11 @@ func TestBoundaryImportRules(t *testing.T) {
 		}
 		scope := scopeOf(path)
 		// Production imports and test imports obey the same rules: a smuggled
-		// dependency in a _test.go file would be just as real.
+		// dependency in a _test.go file would be just as real. XTestImports
+		// covers external test packages (package foo_test), which only appear
+		// with `go list -test`.
 		imports := append(importStrings(pkg, "Imports"), importStrings(pkg, "TestImports")...)
+		imports = append(imports, importStrings(pkg, "XTestImports")...)
 		for _, imp := range imports {
 			if why := violation(path, scope, imp); why != "" {
 				t.Error(why)
