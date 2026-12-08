@@ -27,6 +27,18 @@ steps (exploitation details not required).
   on GitHub at the same time.
 - No negotiated embargo periods — platform default security policy applies.
 
+## 处置侧承诺（受理后的响应 SLA）
+
+- **定级**：接收后 **7 日**内完成事件定级。
+- **凭证轮换**：定级后 **72 小时**内启动（人类执行，AI 仅协调）。
+- **披露决策**：定级后 **30 日**内完成披露决策（公开 advisory 或关闭说明）。
+
+## 诚实边界（不承诺项）
+
+- 不承诺 24/7 安全监控：安全报告通过 GitHub 私密渠道提交，检查为人工/触发式。
+- 不承诺具体修复时限：修复发布随代码计划，无硬性修复承诺。
+- 事件负责人当前为唯一维护者，备位机制落实前，事件按内部《事件响应 Runbook》手工执行。
+
 ## Support Boundaries (honest)
 
 - idea-editor is a personal open-source project with **no scheduled security
